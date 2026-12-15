@@ -51,6 +51,8 @@ target_sources(HarmonicBassEnhancer PRIVATE
     Source/PluginEditor.h
 )
 
+juce_generate_juce_header(HarmonicBassEnhancer)
+
 target_compile_definitions(HarmonicBassEnhancer
     PUBLIC
         JUCE_WEB_BROWSER=0
