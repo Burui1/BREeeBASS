@@ -2,27 +2,27 @@
 
 namespace
 {
-const auto background = juce::Colour::fromRGB(14, 20, 29);
-const auto face = juce::Colour::fromRGB(25, 36, 50);
-const auto faceInset = juce::Colour::fromRGB(16, 25, 37);
-const auto border = juce::Colour::fromRGB(63, 83, 104);
-const auto textMain = juce::Colour::fromRGB(232, 238, 243);
-const auto textMuted = juce::Colour::fromRGB(144, 161, 177);
-const auto blue = juce::Colour::fromRGB(72, 169, 225);
-const auto amber = juce::Colour::fromRGB(239, 151, 63);
-const auto teal = juce::Colour::fromRGB(83, 203, 169);
-const auto red = juce::Colour::fromRGB(255, 82, 73);
+const auto bgDark      = juce::Colour::fromRGB(11, 16, 24);
+const auto bgPanel     = juce::Colour::fromRGB(20, 29, 41);
+const auto bgInset     = juce::Colour::fromRGB(13, 20, 30);
+const auto borderCol   = juce::Colour::fromRGB(54, 72, 92);
+const auto textMain    = juce::Colour::fromRGB(236, 241, 246);
+const auto textMuted   = juce::Colour::fromRGB(136, 154, 172);
+const auto cyanAccent  = juce::Colour::fromRGB(56, 189, 248);
+const auto amberAccent = juce::Colour::fromRGB(245, 158, 66);
+const auto tealAccent  = juce::Colour::fromRGB(52, 211, 153);
+const auto redAccent   = juce::Colour::fromRGB(248, 113, 113);
 
-class HarmonicLookAndFeel final : public juce::LookAndFeel_V4
+class PhantomLookAndFeel final : public juce::LookAndFeel_V4
 {
 public:
-    HarmonicLookAndFeel()
+    PhantomLookAndFeel()
     {
         setColour(juce::Slider::textBoxTextColourId, textMain);
-        setColour(juce::Slider::textBoxBackgroundColourId, faceInset);
-        setColour(juce::Slider::textBoxOutlineColourId, border);
+        setColour(juce::Slider::textBoxBackgroundColourId, bgInset);
+        setColour(juce::Slider::textBoxOutlineColourId, borderCol.withAlpha(0.7f));
         setColour(juce::ToggleButton::textColourId, textMain);
-        setColour(juce::ToggleButton::tickColourId, teal);
+        setColour(juce::ToggleButton::tickColourId, tealAccent);
     }
 
     void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
@@ -34,26 +34,32 @@ public:
         const auto cy = static_cast<float>(y) + static_cast<float>(height) * 0.5f;
         const auto radius = size * 0.5f;
         const auto angle = startAngle + position * (endAngle - startAngle);
-        juce::Path arc;
-        arc.addCentredArc(cx, cy, radius, radius, 0.0f, startAngle, endAngle, true);
-        g.setColour(border);
-        g.strokePath(arc, juce::PathStrokeType(5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        juce::Path value;
-        value.addCentredArc(cx, cy, radius, radius, 0.0f, startAngle, angle, true);
-        g.setColour(teal);
-        g.strokePath(value, juce::PathStrokeType(5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        g.setColour(faceInset);
-        g.fillEllipse(cx - radius + 9.0f, cy - radius + 9.0f,
-                      (radius - 9.0f) * 2.0f, (radius - 9.0f) * 2.0f);
-        g.setColour(border.withAlpha(0.8f));
-        g.drawEllipse(cx - radius + 9.0f, cy - radius + 9.0f,
-                      (radius - 9.0f) * 2.0f, (radius - 9.0f) * 2.0f, 1.0f);
+
+        juce::Path bgArc;
+        bgArc.addCentredArc(cx, cy, radius, radius, 0.0f, startAngle, endAngle, true);
+        g.setColour(bgInset);
+        g.strokePath(bgArc, juce::PathStrokeType(6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+        juce::Path valArc;
+        valArc.addCentredArc(cx, cy, radius, radius, 0.0f, startAngle, angle, true);
+        g.setColour(tealAccent.withAlpha(0.25f));
+        g.strokePath(valArc, juce::PathStrokeType(9.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour(tealAccent);
+        g.strokePath(valArc, juce::PathStrokeType(4.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+        const float innerR = radius - 9.0f;
+        juce::ColourGradient knobGrad(bgPanel.brighter(0.18f), cx, cy - innerR,
+                                      bgInset, cx, cy + innerR, false);
+        g.setGradientFill(knobGrad);
+        g.fillEllipse(cx - innerR, cy - innerR, innerR * 2.0f, innerR * 2.0f);
+
+        g.setColour(borderCol);
+        g.drawEllipse(cx - innerR, cy - innerR, innerR * 2.0f, innerR * 2.0f, 1.2f);
+
         juce::Path pointer;
-        pointer.addRoundedRectangle(-1.5f, -radius * 0.67f, 3.0f, radius * 0.46f, 1.5f);
-        g.setColour(teal);
+        pointer.addRoundedRectangle(-1.6f, -radius * 0.68f, 3.2f, radius * 0.45f, 1.6f);
+        g.setColour(tealAccent);
         g.fillPath(pointer, juce::AffineTransform::rotation(angle).translated(cx, cy));
-        g.setColour(textMuted);
-        g.fillEllipse(cx - 3.0f, cy - 3.0f, 6.0f, 6.0f);
         juce::ignoreUnused(slider);
     }
 
@@ -66,18 +72,21 @@ public:
             const auto cx = static_cast<float>(x + width / 2);
             const auto top = static_cast<float>(y + 8);
             const auto bottom = static_cast<float>(y + height - 32);
-            g.setColour(faceInset);
-            g.fillRoundedRectangle(cx - 9.0f, top, 18.0f, bottom - top, 8.0f);
-            g.setColour(border);
-            g.drawRoundedRectangle(cx - 9.0f, top, 18.0f, bottom - top, 8.0f, 1.0f);
-            g.setColour(blue.withAlpha(0.45f));
-            g.fillRoundedRectangle(cx - 5.0f, sliderPos, 10.0f, bottom - sliderPos, 5.0f);
-            g.setColour(amber.withAlpha(0.6f));
-            g.fillRoundedRectangle(cx - 5.0f, top, 10.0f, sliderPos - top, 5.0f);
+
+            g.setColour(bgInset);
+            g.fillRoundedRectangle(cx - 8.0f, top, 16.0f, bottom - top, 8.0f);
+            g.setColour(borderCol.withAlpha(0.75f));
+            g.drawRoundedRectangle(cx - 8.0f, top, 16.0f, bottom - top, 8.0f, 1.0f);
+
+            g.setColour(amberAccent.withAlpha(0.28f));
+            g.fillRoundedRectangle(cx - 6.0f, sliderPos, 12.0f, bottom - sliderPos, 5.0f);
+            g.setColour(amberAccent.withAlpha(0.85f));
+            g.fillRoundedRectangle(cx - 3.5f, sliderPos, 7.0f, bottom - sliderPos, 3.5f);
+
             g.setColour(textMain);
-            g.fillRoundedRectangle(cx - 16.0f, sliderPos - 7.0f, 32.0f, 14.0f, 5.0f);
-            g.setColour(amber);
-            g.drawRoundedRectangle(cx - 16.0f, sliderPos - 7.0f, 32.0f, 14.0f, 5.0f, 1.0f);
+            g.fillRoundedRectangle(cx - 17.0f, sliderPos - 7.0f, 34.0f, 14.0f, 5.0f);
+            g.setColour(amberAccent);
+            g.drawRoundedRectangle(cx - 17.0f, sliderPos - 7.0f, 34.0f, 14.0f, 5.0f, 1.5f);
             juce::ignoreUnused(minSliderPos, maxSliderPos, slider);
             return;
         }
@@ -87,16 +96,21 @@ public:
             const auto left = static_cast<float>(x) + 8.0f;
             const auto right = static_cast<float>(x + width) - 8.0f;
             const auto cy = static_cast<float>(y + 15);
-            g.setColour(faceInset);
-            g.fillRoundedRectangle(left, cy - 3.0f, right - left, 6.0f, 3.0f);
-            g.setColour(border);
-            g.drawRoundedRectangle(left, cy - 3.0f, right - left, 6.0f, 3.0f, 1.0f);
-            g.setColour(blue);
+
+            g.setColour(bgInset);
+            g.fillRoundedRectangle(left, cy - 3.5f, right - left, 7.0f, 3.5f);
+            g.setColour(borderCol.withAlpha(0.75f));
+            g.drawRoundedRectangle(left, cy - 3.5f, right - left, 7.0f, 3.5f, 1.0f);
+
+            g.setColour(cyanAccent.withAlpha(0.30f));
+            g.fillRoundedRectangle(left, cy - 4.0f, sliderPos - left, 8.0f, 4.0f);
+            g.setColour(cyanAccent);
             g.fillRoundedRectangle(left, cy - 2.0f, sliderPos - left, 4.0f, 2.0f);
+
             g.setColour(textMain);
-            g.fillEllipse(sliderPos - 7.0f, cy - 7.0f, 14.0f, 14.0f);
-            g.setColour(blue);
-            g.drawEllipse(sliderPos - 7.0f, cy - 7.0f, 14.0f, 14.0f, 2.0f);
+            g.fillEllipse(sliderPos - 7.5f, cy - 7.5f, 15.0f, 15.0f);
+            g.setColour(cyanAccent);
+            g.drawEllipse(sliderPos - 7.5f, cy - 7.5f, 15.0f, 15.0f, 2.0f);
             juce::ignoreUnused(minSliderPos, maxSliderPos, slider);
             return;
         }
@@ -110,175 +124,176 @@ public:
     {
         const auto bounds = button.getLocalBounds().toFloat().reduced(1.0f);
         const auto active = button.getToggleState();
-        const auto accent = button.getName() == "Bypass" ? amber : blue;
-        g.setColour(active ? accent.withAlpha(0.20f) : faceInset);
-        g.fillRoundedRectangle(bounds, 5.0f);
-        g.setColour(active || isHighlighted || isDown ? accent : border);
-        g.drawRoundedRectangle(bounds, 5.0f, 1.0f);
+        const auto accent = button.getName() == "Bypass" ? amberAccent
+                          : (button.getName() == "OS" || button.getName() == "LIM" ? tealAccent : cyanAccent);
+
+        g.setColour(active ? accent.withAlpha(0.22f) : bgInset);
+        g.fillRoundedRectangle(bounds, 6.0f);
+        g.setColour(active || isHighlighted || isDown ? accent : borderCol);
+        g.drawRoundedRectangle(bounds, 6.0f, 1.2f);
         g.setColour(active ? accent : textMuted);
         g.setFont(juce::Font(juce::FontOptions(10.0f, juce::Font::bold)));
-        g.drawFittedText(button.getButtonText(), button.getLocalBounds().reduced(5),
+        g.drawFittedText(button.getButtonText(), button.getLocalBounds().reduced(4),
                          juce::Justification::centred, 1);
     }
 };
-
-void drawEngravedPanel(juce::Graphics& g, juce::Rectangle<float> bounds)
-{
-    g.setColour(face);
-    g.fillRoundedRectangle(bounds, 13.0f);
-    g.setColour(border.withAlpha(0.85f));
-    g.drawRoundedRectangle(bounds.reduced(0.5f), 13.0f, 1.0f);
-    g.setColour(juce::Colours::white.withAlpha(0.025f));
-    g.drawHorizontalLine(static_cast<int>(bounds.getY() + 2.0f), bounds.getX() + 14.0f, bounds.getRight() - 14.0f);
-}
 }
 
 HarmonicBassEnhancerAudioProcessorEditor::HarmonicBassEnhancerAudioProcessorEditor(
-    HarmonicBassEnhancerAudioProcessor& processorToUse)
-    : AudioProcessorEditor(&processorToUse), processor(processorToUse), lookAndFeel()
+    HarmonicBassEnhancerAudioProcessor& p)
+    : AudioProcessorEditor(&p), processor(p)
 {
-    setLookAndFeel(&lookAndFeel);
-    setSize(820, 470);
-    setResizable(false, false);
+    lookAndFeel = std::make_unique<PhantomLookAndFeel>();
+    setLookAndFeel(lookAndFeel.get());
 
-    frequencySlider.setName("Frequency");
-    frequencySlider.setSliderStyle(juce::Slider::LinearHorizontal);
-    frequencySlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 88, 22);
-    frequencySlider.setTextValueSuffix(" Hz");
-    frequencySlider.textFromValueFunction = [this](double value) { return formatFrequency(static_cast<float>(value)); };
-    frequencySlider.setNumDecimalPlacesToDisplay(0);
-
-    intensitySlider.setName("Intensity");
-    intensitySlider.setSliderStyle(juce::Slider::LinearVertical);
-    intensitySlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 84, 22);
-    intensitySlider.textFromValueFunction = [this](double value) { return formatDecibels(static_cast<float>(value)); };
-
-    gainSlider.setName("Gain");
-    gainSlider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-    gainSlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 78, 22);
-    gainSlider.textFromValueFunction = [this](double value) { return formatDecibels(static_cast<float>(value)); };
-
-    for (auto* slider : { &frequencySlider, &intensitySlider, &gainSlider })
+    auto setupLabel = [this](juce::Label& lbl, const juce::String& text, juce::Colour col, float size = 10.5f)
     {
-        slider->setLookAndFeel(&lookAndFeel);
-        addAndMakeVisible(*slider);
-    }
-
-    originalBassButton.setName("Original Bass");
-    originalBassButton.setButtonText("IN");
-    originalBassButton.setClickingTogglesState(true);
-    originalBassButton.setLookAndFeel(&lookAndFeel);
-    originalBassButton.onClick = [this]
-    {
-        originalBassButton.setButtonText(originalBassButton.getToggleState() ? "IN" : "OUT");
+        lbl.setText(text, juce::dontSendNotification);
+        lbl.setJustificationType(juce::Justification::centred);
+        lbl.setColour(juce::Label::textColourId, col);
+        lbl.setFont(juce::Font(juce::FontOptions(size, juce::Font::bold)));
+        addAndMakeVisible(lbl);
     };
+
+    setupLabel(originalBassLabel, "ORIGINAL BASS", textMuted);
+    setupLabel(intensityLabel, "INTENSITY", amberAccent, 11.5f);
+    setupLabel(harmonicsLabel, "HARMONICS", textMuted);
+    setupLabel(gainLabel, "GAIN", textMuted);
+    setupLabel(frequencyLabel, "FREQUENCY", cyanAccent);
+
+    statusLabel.setText(juce::CharPointer_UTF8("BREee AUDIO  \xc2\xb7  PSYCHOACOUSTIC HARMONIC ENHANCEMENT"), juce::dontSendNotification);
+    statusLabel.setJustificationType(juce::Justification::centredLeft);
+    statusLabel.setColour(juce::Label::textColourId, textMuted.withAlpha(0.8f));
+    statusLabel.setFont(juce::Font(juce::FontOptions(9.5f, juce::Font::bold)));
+    addAndMakeVisible(statusLabel);
+
+    intensitySlider.setSliderStyle(juce::Slider::LinearVertical);
+    intensitySlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 66, 22);
+    intensitySlider.setTextValueSuffix(" dB");
+    addAndMakeVisible(intensitySlider);
+
+    gainSlider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
+    gainSlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 64, 22);
+    gainSlider.setTextValueSuffix(" dB");
+    addAndMakeVisible(gainSlider);
+
+    frequencySlider.setSliderStyle(juce::Slider::LinearHorizontal);
+    frequencySlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 78, 22);
+    frequencySlider.setTextValueSuffix(" Hz");
+    addAndMakeVisible(frequencySlider);
+
+    originalBassButton.setButtonText("IN");
     addAndMakeVisible(originalBassButton);
+
+    oversampleButton.setName("OS");
+    oversampleButton.setButtonText("OS: 2X");
+    addAndMakeVisible(oversampleButton);
+
+    limiterButton.setName("LIM");
+    limiterButton.setButtonText("LIM: ON");
+    addAndMakeVisible(limiterButton);
 
     bypassButton.setName("Bypass");
     bypassButton.setButtonText("BYPASS");
-    bypassButton.setClickingTogglesState(true);
-    bypassButton.setLookAndFeel(&lookAndFeel);
     addAndMakeVisible(bypassButton);
 
-    auto configureLabel = [this](juce::Label& label, const juce::String& content,
-                                 juce::Colour colour = textMuted, float fontSize = 10.0f)
+    outputMeter.onResetClicked = [this]()
     {
-        label.setText(content, juce::dontSendNotification);
-        label.setColour(juce::Label::textColourId, colour);
-        label.setFont(juce::Font(juce::FontOptions(fontSize, juce::Font::bold)));
-        label.setJustificationType(juce::Justification::centred);
-        addAndMakeVisible(label);
+        processor.resetOutputMeters();
     };
-    configureLabel(originalBassLabel, "ORIGINAL BASS");
-    configureLabel(intensityLabel, "INTENSITY", amber, 11.0f);
-    configureLabel(harmonicsLabel, "HARMONICS");
-    configureLabel(gainLabel, "GAIN");
-    configureLabel(frequencyLabel, "FREQUENCY", blue);
-    configureLabel(statusLabel, "RBASS-STYLE HARMONIC GENERATION  ·  OUTPUT METER / CLIP ONLY", textMuted, 9.0f);
+    outputMeter.setTooltip("Click to reset Peak Hold & Clip");
 
     addAndMakeVisible(originalBassMeter);
     addAndMakeVisible(harmonicsMeter);
     addAndMakeVisible(outputMeter);
 
-    frequencyAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters, "frequency", frequencySlider);
-    intensityAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters, "intensity", intensitySlider);
-    gainAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters, "gain", gainSlider);
-    originalBassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.parameters, "originalBass", originalBassButton);
-    bypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.parameters, "bypass", bypassButton);
+    frequencyAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
+        processor.parameters, "frequency", frequencySlider);
+    intensityAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
+        processor.parameters, "intensity", intensitySlider);
+    gainAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
+        processor.parameters, "gain", gainSlider);
+    originalBassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
+        processor.parameters, "originalBass", originalBassButton);
+    oversampleAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
+        processor.parameters, "oversample4x", oversampleButton);
+    limiterAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
+        processor.parameters, "limiterOn", limiterButton);
+    bypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
+        processor.parameters, "bypass", bypassButton);
 
+    setSize(800, 460);
     startTimerHz(30);
 }
 
 HarmonicBassEnhancerAudioProcessorEditor::~HarmonicBassEnhancerAudioProcessorEditor()
 {
-    frequencySlider.setLookAndFeel(nullptr);
-    intensitySlider.setLookAndFeel(nullptr);
-    gainSlider.setLookAndFeel(nullptr);
-    originalBassButton.setLookAndFeel(nullptr);
-    bypassButton.setLookAndFeel(nullptr);
+    stopTimer();
     setLookAndFeel(nullptr);
-}
-
-juce::String HarmonicBassEnhancerAudioProcessorEditor::formatFrequency(float value) const
-{
-    return juce::String(static_cast<int>(std::round(value))) + " Hz";
-}
-
-juce::String HarmonicBassEnhancerAudioProcessorEditor::formatDecibels(float value) const
-{
-    if (value <= -59.9f)
-        return "-∞ dB";
-    return juce::String(value, 1) + " dB";
 }
 
 void HarmonicBassEnhancerAudioProcessorEditor::paint(juce::Graphics& g)
 {
-    g.fillAll(background);
-    g.setColour(juce::Colour::fromRGB(48, 62, 78));
-    g.fillRoundedRectangle(22.0f, 16.0f, 776.0f, 438.0f, 18.0f);
-    g.setColour(border);
-    g.drawRoundedRectangle(22.5f, 16.5f, 775.0f, 437.0f, 18.0f, 1.0f);
-    drawEngravedPanel(g, { 30.0f, 24.0f, 760.0f, 420.0f });
+    g.fillAll(bgDark);
 
-    g.setColour(blue);
-    g.fillRoundedRectangle(49.0f, 40.0f, 4.0f, 38.0f, 2.0f);
+    const auto chassis = getLocalBounds().toFloat().reduced(14.0f);
+    juce::ColourGradient chassisGrad(bgPanel.brighter(0.05f), chassis.getCentreX(), chassis.getY(),
+                                     bgDark.brighter(0.04f), chassis.getCentreX(), chassis.getBottom(), false);
+    g.setGradientFill(chassisGrad);
+    g.fillRoundedRectangle(chassis, 14.0f);
+    g.setColour(borderCol.withAlpha(0.7f));
+    g.drawRoundedRectangle(chassis, 14.0f, 1.2f);
+
+    juce::ColourGradient glow(amberAccent.withAlpha(0.08f), 390.0f, 220.0f,
+                              juce::Colours::transparentBlack, 390.0f, 380.0f, true);
+    g.setGradientFill(glow);
+    g.fillRoundedRectangle(chassis, 14.0f);
+
+    g.setColour(cyanAccent);
+    g.fillRoundedRectangle(34.0f, 34.0f, 4.0f, 42.0f, 2.0f);
+
     g.setColour(textMain);
-    g.setFont(juce::Font(juce::FontOptions(23.0f, juce::Font::bold)));
-    g.drawText("HARMONIC BASS", 64, 35, 280, 29, juce::Justification::centredLeft);
+    g.setFont(juce::Font(juce::FontOptions(22.0f, juce::Font::bold)));
+    g.drawText("BREee  PHANTOMBASS", 48, 32, 340, 26, juce::Justification::centredLeft);
+
     g.setColour(textMuted);
-    g.setFont(juce::Font(juce::FontOptions(9.5f, juce::Font::bold)));
-    g.drawText("ENHANCER  ·  VST3", 66, 64, 235, 16, juce::Justification::centredLeft);
+    g.setFont(juce::Font(juce::FontOptions(10.0f, juce::Font::bold)));
+    g.drawText(juce::CharPointer_UTF8("HARMONIC BASS ENHANCER  \xc2\xb7  VST3"), 48, 58, 320, 16, juce::Justification::centredLeft);
 
     const auto active = !bypassButton.getToggleState();
-    g.setColour(active ? teal : amber);
-    g.fillEllipse(674.0f, 49.0f, 8.0f, 8.0f);
-    g.setColour(active ? teal : amber);
-    g.setFont(juce::Font(juce::FontOptions(9.0f, juce::Font::bold)));
-    g.drawText(active ? "ACTIVE" : "BYPASSED", 686, 44, 69, 17, juce::Justification::centredLeft);
+    g.setColour(active ? tealAccent : amberAccent);
+    g.fillEllipse(432.0f, 47.0f, 8.0f, 8.0f);
+    g.setFont(juce::Font(juce::FontOptions(10.0f, juce::Font::bold)));
+    g.drawText(active ? "ACTIVE" : "BYPASSED", 445, 42, 70, 18, juce::Justification::centredLeft);
 
-    g.setColour(border.withAlpha(0.7f));
-    g.drawVerticalLine(220, 98.0f, 316.0f);
-    g.drawVerticalLine(534, 98.0f, 316.0f);
-    g.drawVerticalLine(673, 98.0f, 316.0f);
+    g.setColour(borderCol.withAlpha(0.55f));
+    g.drawVerticalLine(220, 98.0f, 324.0f);
+    g.drawVerticalLine(534, 98.0f, 324.0f);
+    g.drawVerticalLine(673, 98.0f, 324.0f);
 
     g.setColour(textMuted);
-    g.setFont(juce::Font(juce::FontOptions(8.0f, juce::Font::bold)));
-    g.drawText("+6", 66, 133, 24, 12, juce::Justification::centredRight);
-    g.drawText("0", 66, 188, 24, 12, juce::Justification::centredRight);
-    g.drawText("-12", 66, 243, 24, 12, juce::Justification::centredRight);
+    g.setFont(juce::Font(juce::FontOptions(8.5f, juce::Font::bold)));
+    g.drawText("+6", 66, 132, 24, 12, juce::Justification::centredRight);
+    g.drawText("0", 66, 166, 24, 12, juce::Justification::centredRight);
+    g.drawText("-12", 66, 234, 24, 12, juce::Justification::centredRight);
     g.drawText("-24", 66, 298, 24, 12, juce::Justification::centredRight);
+
     g.drawText("+24", 247, 133, 32, 12, juce::Justification::centredRight);
     g.drawText("0", 247, 213, 32, 12, juce::Justification::centredRight);
     g.drawText("-24", 247, 291, 32, 12, juce::Justification::centredRight);
-    g.drawText("0", 547, 140, 22, 12, juce::Justification::centredRight);
-    g.drawText("-∞", 547, 286, 22, 12, juce::Justification::centredRight);
 
-    g.setColour(blue.withAlpha(0.55f));
-    g.drawHorizontalLine(356, 49.0f, 768.0f);
+    g.drawText("+24", 418, 149, 28, 12, juce::Justification::centredRight);
+    g.drawText("0", 418, 224, 28, 12, juce::Justification::centredRight);
+    g.drawText("-24", 418, 298, 28, 12, juce::Justification::centredRight);
+
+    g.drawText("0", 545, 140, 24, 12, juce::Justification::centredRight);
+    g.drawText("-inf", 540, 286, 29, 12, juce::Justification::centredRight);
+
+    g.setColour(cyanAccent.withAlpha(0.45f));
+    g.drawHorizontalLine(356, 48.0f, 752.0f);
     g.setColour(textMuted);
-    g.setFont(juce::Font(juce::FontOptions(8.0f, juce::Font::bold)));
-    g.drawText("32 Hz", 51, 386, 55, 12, juce::Justification::centredLeft);
-    g.drawText("256 Hz", 697, 386, 55, 12, juce::Justification::centredRight);
+    g.drawText("32 Hz", 50, 386, 55, 12, juce::Justification::centredLeft);
+    g.drawText("256 Hz", 695, 386, 55, 12, juce::Justification::centredRight);
 }
 
 void HarmonicBassEnhancerAudioProcessorEditor::resized()
@@ -294,12 +309,15 @@ void HarmonicBassEnhancerAudioProcessorEditor::resized()
 
     gainLabel.setBounds(548, 101, 116, 18);
     gainSlider.setBounds(559, 139, 96, 172);
-    outputMeter.setBounds(690, 126, 72, 191);
+    outputMeter.setBounds(686, 118, 80, 214);
 
-    frequencyLabel.setBounds(365, 361, 100, 14);
-    frequencySlider.setBounds(95, 365, 625, 53);
-    bypassButton.setBounds(689, 39, 78, 25);
-    statusLabel.setBounds(44, 423, 600, 15);
+    frequencyLabel.setBounds(350, 360, 100, 14);
+    frequencySlider.setBounds(95, 366, 610, 52);
+
+    limiterButton.setBounds(524, 38, 74, 26);
+    oversampleButton.setBounds(606, 38, 70, 26);
+    bypassButton.setBounds(686, 38, 78, 26);
+    statusLabel.setBounds(48, 424, 620, 15);
 }
 
 void HarmonicBassEnhancerAudioProcessorEditor::timerCallback()
@@ -309,6 +327,8 @@ void HarmonicBassEnhancerAudioProcessorEditor::timerCallback()
     originalBassMeter.setLevel(snapshot.originalBassDb);
     harmonicsMeter.setLevel(snapshot.harmonicsDb);
     originalBassButton.setButtonText(originalBassButton.getToggleState() ? "IN" : "OUT");
+    oversampleButton.setButtonText(oversampleButton.getToggleState() ? "OS: 4X" : "OS: 2X");
+    limiterButton.setButtonText(limiterButton.getToggleState() ? "LIM: ON" : "LIM: OFF");
     repaint();
 }
 
@@ -316,27 +336,27 @@ void HarmonicBassEnhancerAudioProcessorEditor::LevelMeter::paint(juce::Graphics&
 {
     const auto bounds = getLocalBounds().toFloat();
     const auto rail = bounds.reduced(7.0f, 1.0f);
-    g.setColour(faceInset);
-    g.fillRoundedRectangle(rail, 4.0f);
-    g.setColour(border.withAlpha(0.75f));
-    g.drawRoundedRectangle(rail, 4.0f, 1.0f);
+    g.setColour(bgInset);
+    g.fillRoundedRectangle(rail, 5.0f);
+    g.setColour(borderCol.withAlpha(0.75f));
+    g.drawRoundedRectangle(rail, 5.0f, 1.0f);
 
-    constexpr float minDb = -48.0f;
-    const auto ratio = juce::jlimit(0.0f, 1.0f, (levelDb - minDb) / (6.0f - minDb));
+    const float span = juce::jmax(1.0f, maxDb - minDb);
+    const auto ratio = juce::jlimit(0.0f, 1.0f, (levelDb - minDb) / span);
     const auto fillHeight = (rail.getHeight() - 4.0f) * ratio;
     if (fillHeight > 0.5f)
     {
         const auto fill = juce::Rectangle<float>(rail.getX() + 2.0f,
                                                   rail.getBottom() - 2.0f - fillHeight,
                                                   rail.getWidth() - 4.0f, fillHeight);
-        g.setColour(colour.withAlpha(0.9f));
-        g.fillRoundedRectangle(fill, 2.0f);
+        g.setColour(colour.withAlpha(0.92f));
+        g.fillRoundedRectangle(fill, 3.0f);
     }
 
-    for (const auto db : { -36.0f, -24.0f, -12.0f, 0.0f })
+    for (const auto db : tickMarks)
     {
-        const auto y = rail.getBottom() - 2.0f - (rail.getHeight() - 4.0f) * ((db - minDb) / (6.0f - minDb));
-        g.setColour(textMuted.withAlpha(0.55f));
+        const auto y = rail.getBottom() - 2.0f - (rail.getHeight() - 4.0f) * ((db - minDb) / span);
+        g.setColour(textMuted.withAlpha(0.45f));
         g.drawHorizontalLine(static_cast<int>(y), rail.getX() - 2.0f, rail.getRight() + 2.0f);
     }
 }
@@ -344,12 +364,12 @@ void HarmonicBassEnhancerAudioProcessorEditor::LevelMeter::paint(juce::Graphics&
 void HarmonicBassEnhancerAudioProcessorEditor::OutputMeter::paint(juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
-    const auto top = bounds.getY() + 5.0f;
-    const auto bottom = bounds.getBottom() - 16.0f;
+    const auto top = bounds.getY() + 16.0f;
+    const auto bottom = bounds.getBottom() - 32.0f;
     const auto height = bottom - top;
-    const auto width = 21.0f;
-    const auto leftX = bounds.getX() + 9.0f;
-    const auto rightX = leftX + 30.0f;
+    const auto width = 20.0f;
+    const auto leftX = bounds.getX() + 13.0f;
+    const auto rightX = leftX + 29.0f;
 
     for (int channel = 0; channel < 2; ++channel)
     {
@@ -358,20 +378,24 @@ void HarmonicBassEnhancerAudioProcessorEditor::OutputMeter::paint(juce::Graphics
         const auto heldDb = juce::jlimit(-48.0f, 0.0f, snapshot.peakHoldDb[static_cast<size_t>(channel)]);
         const auto ratio = (db + 48.0f) / 48.0f;
         const auto heldRatio = (heldDb + 48.0f) / 48.0f;
-        g.setColour(faceInset);
+
+        g.setColour(bgInset);
         g.fillRoundedRectangle(x, top, width, height, 4.0f);
+
         const auto fillHeight = height * ratio;
         if (fillHeight > 0.5f)
         {
             const auto fill = juce::Rectangle<float>(x + 2.0f, bottom - fillHeight, width - 4.0f, fillHeight);
-            g.setColour(snapshot.clipped ? red : amber);
+            g.setColour(snapshot.clipped ? redAccent : (snapshot.peakWarning ? amberAccent.brighter(0.25f) : amberAccent));
             g.fillRoundedRectangle(fill, 3.0f);
         }
+
         const auto holdY = bottom - height * heldRatio;
-        g.setColour(snapshot.clipped ? red : textMain);
+        g.setColour(snapshot.clipped ? redAccent : textMain);
         g.fillRoundedRectangle(x - 1.0f, holdY - 1.0f, width + 2.0f, 2.0f, 1.0f);
+
         g.setColour(textMuted);
-        g.setFont(juce::Font(juce::FontOptions(8.0f, juce::Font::bold)));
+        g.setFont(juce::Font(juce::FontOptions(8.5f, juce::Font::bold)));
         g.drawText(channel == 0 ? "L" : "R", static_cast<int>(x) - 2, static_cast<int>(bottom + 2.0f),
                    static_cast<int>(width + 4.0f), 12, juce::Justification::centred);
     }
@@ -379,11 +403,21 @@ void HarmonicBassEnhancerAudioProcessorEditor::OutputMeter::paint(juce::Graphics
     for (const auto db : { -36.0f, -24.0f, -12.0f })
     {
         const auto y = bottom - height * ((db + 48.0f) / 48.0f);
-        g.setColour(border.withAlpha(0.8f));
+        g.setColour(borderCol.withAlpha(0.7f));
         g.drawHorizontalLine(static_cast<int>(y), bounds.getX() + 4.0f, bounds.getRight() - 4.0f);
     }
-    g.setColour(snapshot.clipped ? red : textMuted);
-    g.setFont(juce::Font(juce::FontOptions(8.0f, juce::Font::bold)));
-    g.drawText(snapshot.clipped ? "CLIP" : "OUT", getLocalBounds().withY(0).withHeight(12), juce::Justification::centred);
+
+    g.setColour(snapshot.clipped ? redAccent : (snapshot.peakWarning ? amberAccent : textMuted));
+    g.setFont(juce::Font(juce::FontOptions(8.5f, juce::Font::bold)));
+    g.drawText(snapshot.clipped ? "CLIP" : (snapshot.peakWarning ? "WARN" : "OUT"),
+               getLocalBounds().withY(0).withHeight(14), juce::Justification::centred);
+
+    // Gain Reduction readout below L/R labels
+    const float gr = snapshot.limiterGrDb;
+    g.setColour(gr < -0.1f ? redAccent : textMuted);
+    g.setFont(juce::Font(juce::FontOptions(8.5f, juce::Font::bold)));
+    g.drawText(gr < -0.1f ? ("GR " + juce::String(gr, 1) + "dB") : "GR 0.0dB",
+               getLocalBounds().withY(static_cast<int>(bottom + 15.0f)).withHeight(14),
+               juce::Justification::centred);
 }
 
