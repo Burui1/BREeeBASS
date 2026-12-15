@@ -36,6 +36,8 @@ public:
     {
         std::array<float, 2> peakDb { -60.0f, -60.0f };
         std::array<float, 2> peakHoldDb { -60.0f, -60.0f };
+        float originalBassDb = -60.0f;
+        float harmonicsDb = -60.0f;
         bool clipped = false;
     };
 
@@ -62,9 +64,18 @@ private:
         Biquad highPassA, highPassB;
     };
 
+    struct HarmonicState
+    {
+        Biquad feedbackHighPass;
+        Biquad outputHighPassA, outputHighPassB;
+        float delayedLoop = 0.0f;
+        float outputEnvelope = 0.0f;
+    };
+
     void updateCrossover(float frequency) noexcept;
 
     std::array<ChannelFilter, 2> filters;
+    std::array<HarmonicState, 2> harmonicStates;
     juce::SmoothedValue<float> frequencySmoother;
     juce::SmoothedValue<float> intensitySmoother;
     juce::SmoothedValue<float> gainSmoother;
@@ -74,6 +85,8 @@ private:
 
     std::array<std::atomic<float>, 2> meterPeakDb;
     std::array<std::atomic<float>, 2> meterHoldDb;
+    std::atomic<float> originalBassMeterDb { -60.0f };
+    std::atomic<float> harmonicsMeterDb { -60.0f };
     std::atomic<bool> clipIndicator { false };
     std::array<float, 2> heldPeakLinear { 0.001f, 0.001f };
     std::array<int, 2> holdSamplesRemaining { 0, 0 };
@@ -81,3 +94,4 @@ private:
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(HarmonicBassEnhancerAudioProcessor)
 };
+
