@@ -1,6 +1,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "PhantomBassDSP.h"
 #include <array>
 #include <atomic>
 
@@ -38,44 +39,19 @@ public:
         std::array<float, 2> peakHoldDb { -60.0f, -60.0f };
         float originalBassDb = -60.0f;
         float harmonicsDb = -60.0f;
+        float limiterGrDb = 0.0f;
+        bool peakWarning = false;
         bool clipped = false;
     };
 
     MeterSnapshot getMeterSnapshot() const noexcept;
+    void resetOutputMeters() noexcept;
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
 private:
-    struct Biquad
-    {
-        float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f;
-        float a1 = 0.0f, a2 = 0.0f;
-        float z1 = 0.0f, z2 = 0.0f;
+    breee::PhantomBassDSP dsp;
 
-        void setLowPass(float frequency, float sampleRate) noexcept;
-        void setHighPass(float frequency, float sampleRate) noexcept;
-        float process(float input) noexcept;
-        void reset() noexcept { z1 = z2 = 0.0f; }
-    };
-
-    struct ChannelFilter
-    {
-        Biquad lowPassA, lowPassB;
-        Biquad highPassA, highPassB;
-    };
-
-    struct HarmonicState
-    {
-        Biquad feedbackHighPass;
-        Biquad outputHighPassA, outputHighPassB;
-        float delayedLoop = 0.0f;
-        float outputEnvelope = 0.0f;
-    };
-
-    void updateCrossover(float frequency) noexcept;
-
-    std::array<ChannelFilter, 2> filters;
-    std::array<HarmonicState, 2> harmonicStates;
     juce::SmoothedValue<float> frequencySmoother;
     juce::SmoothedValue<float> intensitySmoother;
     juce::SmoothedValue<float> gainSmoother;
@@ -87,9 +63,14 @@ private:
     std::array<std::atomic<float>, 2> meterHoldDb;
     std::atomic<float> originalBassMeterDb { -60.0f };
     std::atomic<float> harmonicsMeterDb { -60.0f };
+    std::atomic<float> limiterGrMeterDb { 0.0f };
+    std::atomic<bool> warningIndicator { false };
     std::atomic<bool> clipIndicator { false };
+    std::atomic<bool> meterResetRequested { false };
+
     std::array<float, 2> heldPeakLinear { 0.001f, 0.001f };
     std::array<int, 2> holdSamplesRemaining { 0, 0 };
+    int warningSamplesRemaining = 0;
     int clipSamplesRemaining = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(HarmonicBassEnhancerAudioProcessor)
