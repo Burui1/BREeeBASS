@@ -1,0 +1,30 @@
+name: Build Windows VST3
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build-vst3:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Configure x64 plugin
+        run: cmake -S . -B build -A x64
+
+      - name: Build VST3
+        run: cmake --build build --config Release --target HarmonicBassEnhancer_VST3 --parallel
+
+      - name: Package VST3
+        uses: actions/upload-artifact@v7
+        with:
+          name: HarmonicBassEnhancer-Windows-x64-VST3
+          path: build/HarmonicBassEnhancer_artefacts/Release/VST3/Harmonic Bass Enhancer.vst3
+          if-no-files-found: error
