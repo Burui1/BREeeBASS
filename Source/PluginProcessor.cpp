@@ -65,6 +65,13 @@ void HarmonicBassEnhancerAudioProcessor::prepareToPlay(double sampleRate, int)
         channel.lowPassA.reset(); channel.lowPassB.reset();
         channel.highPassA.reset(); channel.highPassB.reset();
     }
+    for (auto& state : harmonicStates)
+    {
+        state.feedbackHighPass.reset();
+        state.outputHighPassA.reset(); state.outputHighPassB.reset();
+        state.delayedLoop = 0.0f;
+        state.outputEnvelope = 0.0f;
+    }
 
     heldPeakLinear = { minimumMeterLinear, minimumMeterLinear };
     holdSamplesRemaining = { 0, 0 };
@@ -77,6 +84,13 @@ void HarmonicBassEnhancerAudioProcessor::releaseResources()
     {
         channel.lowPassA.reset(); channel.lowPassB.reset();
         channel.highPassA.reset(); channel.highPassB.reset();
+    }
+    for (auto& state : harmonicStates)
+    {
+        state.feedbackHighPass.reset();
+        state.outputHighPassA.reset(); state.outputHighPassB.reset();
+        state.delayedLoop = 0.0f;
+        state.outputEnvelope = 0.0f;
     }
 }
 
@@ -131,6 +145,17 @@ void HarmonicBassEnhancerAudioProcessor::updateCrossover(float frequency) noexce
         channel.highPassA.setHighPass(cutoff, static_cast<float>(currentSampleRate));
         channel.highPassB.setHighPass(cutoff, static_cast<float>(currentSampleRate));
     }
+
+    // The MaxxBass patent describes a recursive harmonic loop with a low
+    // feedback high-pass and a separate output high-pass. RBass exposes only
+    // the upper split point, so the loop's lower guard is kept fixed here.
+    const auto feedbackFloor = juce::jmin(24.0f, static_cast<float>(currentSampleRate * 0.01));
+    for (auto& state : harmonicStates)
+    {
+        state.feedbackHighPass.setHighPass(feedbackFloor, static_cast<float>(currentSampleRate));
+        state.outputHighPassA.setHighPass(cutoff, static_cast<float>(currentSampleRate));
+        state.outputHighPassB.setHighPass(cutoff, static_cast<float>(currentSampleRate));
+    }
 }
 
 void HarmonicBassEnhancerAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -156,18 +181,17 @@ void HarmonicBassEnhancerAudioProcessor::processBlock(juce::AudioBuffer<float>& 
     bypassSmoother.setTargetValue(bypassParameter->load());
 
     std::array<float, 2> blockPeak { 0.0f, 0.0f };
+    std::array<double, 2> originalBassEnergy { 0.0, 0.0 };
+    std::array<double, 2> harmonicsEnergy { 0.0, 0.0 };
     const auto channels = juce::jmin(inputChannels, 2);
 
     for (int sample = 0; sample < sampleCount; ++sample)
     {
         const auto frequency = frequencySmoother.getNextValue();
-        if ((sample & 15) == 0)
-            updateCrossover(frequency);
+        updateCrossover(frequency);
 
         const auto intensityDb = intensitySmoother.getNextValue();
-        const auto intensityPosition = juce::jlimit(0.0f, 1.0f, (intensityDb + 24.0f) / 48.0f);
-        const auto harmonicAmount = 0.72f * std::pow(intensityPosition, 1.55f);
-        const auto drive = 1.0f + 5.0f * intensityPosition;
+        const auto harmonicAmount = juce::Decibels::decibelsToGain(intensityDb);
         const auto bassMix = originalBassSmoother.getNextValue();
         const auto bypassMix = bypassSmoother.getNextValue();
         const auto gainDb = gainSmoother.getNextValue();
@@ -180,22 +204,52 @@ void HarmonicBassEnhancerAudioProcessor::processBlock(juce::AudioBuffer<float>& 
             const auto finiteInput = std::isfinite(input) ? input : 0.0f;
             const auto processedInput = juce::jlimit(-16.0f, 16.0f, finiteInput);
             auto& state = filters[static_cast<size_t>(channelIndex)];
+            auto& harmonicState = harmonicStates[static_cast<size_t>(channelIndex)];
 
             const auto low = state.lowPassB.process(state.lowPassA.process(processedInput));
             const auto high = state.highPassB.process(state.highPassA.process(processedInput));
 
-            // Odd-order waveshaping leaves the low-level fundamental relatively intact;
-            // subtracting the linear component feeds only the generated nonlinear residue.
-            constexpr float harmonicPreDrive = 4.0f;
-            const auto shapedInput = harmonicPreDrive * low;
-            const auto harmonic = (drive * std::tanh(shapedInput) - std::tanh(drive * shapedInput))
-                                / (drive * harmonicPreDrive);
-            const auto enhanced = (high + bassMix * low + harmonicAmount * harmonic) * outputGain;
+            // Recursive multiplication builds a frequency-related harmonic
+            // series: low[n] * delayedLoop produces the next harmonic orders,
+            // while the feedback high-pass removes DC and low intermodulation.
+            const auto product = low * harmonicState.delayedLoop;
+            const auto feedback = harmonicState.feedbackHighPass.process(product);
+            const auto loopEnvelope = juce::jmax(harmonicState.outputEnvelope, 1.0e-5f);
+            const auto upwardControl = juce::jlimit(0.55f, 1.35f,
+                                                    std::pow(loopEnvelope / 0.10f, -0.20f));
+            constexpr float feedbackGain = 0.70f;
+            const auto loop = juce::jlimit(-4.0f, 4.0f, low + feedbackGain * upwardControl * feedback);
+            harmonicState.delayedLoop = loop;
+
+            const auto harmonic = harmonicState.outputHighPassB.process(
+                harmonicState.outputHighPassA.process(loop));
+            const auto envelopeCoefficient = std::exp(-1.0f / (static_cast<float>(currentSampleRate) *
+                                                   (std::abs(harmonic) > harmonicState.outputEnvelope ? 0.003f : 0.060f)));
+            harmonicState.outputEnvelope = envelopeCoefficient * harmonicState.outputEnvelope
+                                         + (1.0f - envelopeCoefficient) * std::abs(harmonic);
+
+            const auto enhancedHarmonics = harmonicAmount * harmonic;
+            const auto enhanced = (high + bassMix * low + enhancedHarmonics) * outputGain;
             const auto output = enhanced * (1.0f - bypassMix) + finiteInput * bypassMix;
             channelData[sample] = output;
             blockPeak[static_cast<size_t>(channelIndex)] = juce::jmax(blockPeak[static_cast<size_t>(channelIndex)], std::abs(output));
+            originalBassEnergy[static_cast<size_t>(channelIndex)] += static_cast<double>(low) * low;
+            harmonicsEnergy[static_cast<size_t>(channelIndex)] += static_cast<double>(enhancedHarmonics) * enhancedHarmonics;
         }
     }
+
+    const auto meterDivisor = static_cast<double>(juce::jmax(1, sampleCount * channels));
+    double bassEnergyTotal = 0.0;
+    double harmonicEnergyTotal = 0.0;
+    for (int channel = 0; channel < channels; ++channel)
+    {
+        bassEnergyTotal += originalBassEnergy[static_cast<size_t>(channel)];
+        harmonicEnergyTotal += harmonicsEnergy[static_cast<size_t>(channel)];
+    }
+    originalBassMeterDb.store(toDecibels(static_cast<float>(std::sqrt(bassEnergyTotal / meterDivisor))),
+                              std::memory_order_relaxed);
+    harmonicsMeterDb.store(toDecibels(static_cast<float>(std::sqrt(harmonicEnergyTotal / meterDivisor))),
+                           std::memory_order_relaxed);
 
     const auto blockDurationSamples = sampleCount;
     const auto clipHoldSamples = static_cast<int>(currentSampleRate * 1.0);
@@ -258,6 +312,8 @@ HarmonicBassEnhancerAudioProcessor::getMeterSnapshot() const noexcept
         snapshot.peakDb[channel] = meterPeakDb[channel].load(std::memory_order_relaxed);
         snapshot.peakHoldDb[channel] = meterHoldDb[channel].load(std::memory_order_relaxed);
     }
+    snapshot.originalBassDb = originalBassMeterDb.load(std::memory_order_relaxed);
+    snapshot.harmonicsDb = harmonicsMeterDb.load(std::memory_order_relaxed);
     snapshot.clipped = clipIndicator.load(std::memory_order_relaxed);
     return snapshot;
 }
@@ -266,3 +322,4 @@ juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
     return new HarmonicBassEnhancerAudioProcessor();
 }
+
